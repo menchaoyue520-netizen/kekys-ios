@@ -1,0 +1,49 @@
+name: Build unsigned IPA
+
+on:
+  push:
+    branches: [main, master]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Unpack sources
+        run: |
+          set -e
+          unzip -o KekysiOS.zip -d .
+          find KekysiOS -maxdepth 3 -type d | sort
+
+      - name: Toolchain
+        run: |
+          xcodebuild -version
+          xcodebuild -showsdks
+
+      - name: Build
+        run: |
+          set -e
+          xcodebuild -project KekysiOS/KekysiOS.xcodeproj -scheme KekysiOS -configuration Release -sdk iphoneos -destination "generic/platform=iOS" -derivedDataPath build CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build
+
+      - name: Package IPA
+        run: |
+          set -e
+          APP="build/Build/Products/Release-iphoneos/KekysiOS.app"
+          ls -la "$APP"
+          mkdir -p out/Payload
+          cp -R "$APP" out/Payload/
+          cd out
+          zip -qry ../KekysiOS-unsigned.ipa Payload
+          cd ..
+          ls -la KekysiOS-unsigned.ipa
+
+      - name: Upload IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: KekysiOS-unsigned-ipa
+          path: KekysiOS-unsigned.ipa
+          if-no-files-found: error
